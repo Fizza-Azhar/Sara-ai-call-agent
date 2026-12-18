@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sara · Agent Login</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --ink: #1d2433;
+      --muted: #6b7280;
+      --line: #d9dee5;
+      --primary: #1f4e5f;
+      --primary-hover: #173c4a;
+      --primary-soft: #e6eef1;
+      --red-bg: #fbeaea;
+      --red-ink: #a12b2b;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.5;
+      min-height: 100vh; display: grid; place-items: center; padding: 24px;
+    }
+    .card {
+      width: 100%; max-width: 380px; background: var(--surface);
+      border: 1px solid var(--line); border-radius: 14px;
+      padding: 36px 32px 30px; box-shadow: 0 1px 2px rgba(29,36,51,0.04), 0 8px 24px rgba(29,36,51,0.06);
+    }
+    .brand-mark {
+      width: 44px; height: 44px; border-radius: 11px; background: var(--primary);
+      color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 18px;
+      margin-bottom: 18px;
+    }
+    h1 { font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; margin-bottom: 26px; }
+
+    .error {
+      background: var(--red-bg); color: var(--red-ink);
+      border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 18px;
+    }
+
+    .field { margin-bottom: 16px; }
+    .field label {
+      display: block; font-size: 12px; font-weight: 600; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;
+    }
+    .field input {
+      width: 100%; font: inherit; font-size: 14px; color: var(--ink);
+      padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+    }
+    .field input::placeholder { color: #9aa3af; }
+    .field input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+
+    .btn {
+      width: 100%; margin-top: 8px; font: inherit; font-size: 14px; font-weight: 600;
+      background: var(--primary); color: #fff; border: none; border-radius: 8px;
+      padding: 11px 14px; cursor: pointer;
+    }
+    .btn:hover { background: var(--primary-hover); }
+
+    .foot { margin-top: 22px; text-align: center; color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand-mark">S</div>
+    <h1>Sign in to Sara</h1>
+    <p class="sub">Agent dashboard for handed-off calls</p>
+
+    {% if error %}
+    <div class="error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="POST" action="/login">
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" type="text" name="username" placeholder="Enter your username"
+               autocomplete="username" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" name="password" placeholder="Enter your password"
+               autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn">Sign in</button>
+    </form>
+
+    <p class="foot">Having trouble signing in? Ask your team lead.</p>
+  </main>
+</body>
+</html>

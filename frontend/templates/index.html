@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sara · Agent Dashboard</title>
+  <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --ink: #1d2433;
+      --muted: #6b7280;
+      --line: #e4e7ec;
+      --primary: #1f4e5f;
+      --primary-hover: #173c4a;
+      --primary-soft: #e6eef1;
+      --amber-bg: #fdf3e1;   --amber-ink: #9a5b00;
+      --red-bg: #fbeaea;     --red-ink: #a12b2b;
+      --green-bg: #e7f4ec;   --green-ink: #22663a;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg); color: var(--ink);
+      font-size: 14px; line-height: 1.5; min-height: 100vh;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 56px; }
+
+    /* Header */
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 16px; margin-bottom: 24px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 40px; height: 40px; border-radius: 10px; background: var(--primary);
+      color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 16px;
+    }
+    .brand h1 { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+    .brand p { color: var(--muted); font-size: 13px; }
+    .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .user { color: var(--muted); font-size: 13px; margin-right: 6px; }
+    .user strong { color: var(--ink); font-weight: 600; }
+
+    .status {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 13px; color: var(--green-ink); background: var(--green-bg);
+      padding: 5px 11px; border-radius: 999px;
+    }
+    .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .status.off { color: var(--red-ink); background: var(--red-bg); }
+
+    .btn {
+      font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+      border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+      padding: 7px 14px; border-radius: 8px; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .btn:hover { background: #f0f2f5; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { background: #b7c4ca; border-color: #b7c4ca; cursor: default; }
+    .btn-success { background: var(--green-ink); border-color: var(--green-ink); color: #fff; }
+    .btn-success:hover { background: #1a5030; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    /* Stats */
+    .stats {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px;
+    }
+    .stat {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .stat span { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat strong { display: block; font-size: 26px; font-weight: 650; margin-top: 4px; letter-spacing: -0.02em; }
+
+    /* Sections */
+    section { margin-bottom: 28px; }
+    .section-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+    .section-head h2 { font-size: 15px; font-weight: 650; }
+    .section-head small { color: var(--muted); font-size: 13px; }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .empty { color: var(--muted); text-align: center; padding: 28px 16px; font-size: 14px; }
+
+    /* Call cards */
+    .calls { display: grid; gap: 12px; }
+    .call {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 18px 20px; animation: rise .25s ease;
+    }
+    @keyframes rise { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+    .call-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .call-title { font-weight: 650; font-size: 15px; }
+    .call-time { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .call-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin: 14px 0; }
+    .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .value { font-size: 14px; }
+    .quote {
+      grid-column: 1 / -1; background: #f8f9fb; border: 1px solid var(--line);
+      border-radius: 8px; padding: 10px 12px; font-style: italic; color: #374151;
+    }
+    .conf { display: flex; align-items: center; gap: 10px; }
+    .conf-bar { flex: 1; height: 6px; background: var(--line); border-radius: 6px; overflow: hidden; max-width: 180px; }
+    .conf-bar i { display: block; height: 100%; background: var(--primary); border-radius: 6px; }
+    .call textarea {
+      display: none; width: 100%; margin-top: 4px; padding: 10px 12px; font: inherit; font-size: 13px;
+      border: 1px solid var(--line); border-radius: 8px; resize: vertical; min-height: 64px; color: var(--ink);
+    }
+    .call textarea:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+    .call .actions { display: flex; gap: 8px; margin-top: 14px; justify-content: flex-end; }
+    .call .resolve { display: none; }
+
+    /* Pills */
+    .pill {
+      display: inline-block; font-size: 12px; font-weight: 600;
+      padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+    }
+    .pill-live { background: var(--amber-bg); color: var(--amber-ink); }
+    .pill-missed { background: var(--red-bg); color: var(--red-ink); }
+    .pill-resolved { background: var(--green-bg); color: var(--green-ink); }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left; font-weight: 600; color: var(--muted); font-size: 12px;
+      text-transform: uppercase; letter-spacing: 0.05em;
+      padding: 11px 14px; background: #fafbfc; border-bottom: 1px solid var(--line); white-space: nowrap;
+    }
+    td { padding: 12px 14px; border-bottom: 1px solid var(--line); color: #374151; vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: #fafbfc; }
+    td.clip { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    td.muted-cell { color: var(--muted); }
+    .no-row td { text-align: center; color: var(--muted); padding: 24px; }
+
+    @media (max-width: 860px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 560px) {
+      .wrap { padding: 20px 14px 40px; }
+      .call-meta { grid-template-columns: 1fr; }
+      .toolbar { width: 100%; }
+      .stats { gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+
+    <header>
+      <div class="brand">
+        <div class="brand-mark">S</div>
+        <div>
+          <h1>Sara · Agent Dashboard</h1>
+          <p>Calls handed off by the AI assistant</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <span class="user">Signed in as <strong>{{ username }}</strong></span>
+        {% if username == 'admin' %}
+        <a href="/download-logs" class="btn">Logs</a>
+        <a href="/download-feedback" class="btn">Feedback</a>
+        <a href="/download-ai-calls" class="btn">AI calls</a>
+        {% endif %}
+        <span class="status" id="status">Connected</span>
+        <a href="/logout" class="btn">Log out</a>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><span>Waiting</span><strong id="stat-active">0</strong></div>
+      <div class="stat"><span>On call</span><strong id="stat-live">0</strong></div>
+      <div class="stat"><span>Resolved</span><strong id="stat-resolved">0</strong></div>
+      <div class="stat"><span>Missed</span><strong id="stat-missed">0</strong></div>
+    </div>
+
+    <!-- Incoming calls -->
+    <section>
+      <div class="section-head">
+        <h2>Incoming calls</h2>
+        <small>Newest first</small>
+      </div>
+      <div class="calls" id="calls-container"></div>
+      <div class="panel" id="calls-empty-panel">
+        <p class="empty" id="empty-msg">No incoming calls right now. You'll see them here as soon as they arrive.</p>
+      </div>
+    </section>
+
+    <!-- Missed calls -->
+    <section>
+      <div class="section-head">
+        <h2>Missed calls</h2>
+        <small>Callers who hung up before an agent took the call</small>
+      </div>
+      <div class="panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Time</th><th>Caller ID</th><th>Transcript</th>
+                <th>Intent</th><th>Confidence</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="missed-body">
+              <tr class="no-row" id="no-missed"><td colspan="7">No missed calls yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    {% if username == 'admin' %}
+    <!-- Call history: admin only -->
+    <section>
+      <div class="section-head">
+        <h2>Call history</h2>
+        <small>Resolved calls with agent notes</small>
+      </div>
+      <div class="panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Time</th><th>Caller ID</th><th>Transcript</th>
+                <th>Intent</th><th>Confidence</th><th>Status</th><th>Agent notes</th>
+              </tr>
+            </thead>
+            <tbody id="history-body">
+              <tr class="no-row" id="no-history"><td colspan="8">No resolved calls yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI-handled calls: admin only -->
+    <section>
+      <div class="section-head">
+        <h2>AI-handled calls</h2>
+        <small>Calls Sara resolved without a human</small>
+      </div>
+      <div class="panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Time</th><th>Caller ID</th><th>Query</th>
+                <th>Intent</th><th>Confidence</th><th>AI reply</th>
+              </tr>
+            </thead>
+            <tbody id="ai-body">
+              <tr class="no-row" id="no-ai-calls"><td colspan="7">No AI-handled calls yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+  </div>
+
+  <script>
+    const state = { active: new Map(), missed: 0, resolved: 0 };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function clip(text, n = 60) {
+      const s = String(text ?? '');
+      return s.length > n ? s.slice(0, n) + '…' : s;
+    }
+
+    function updateStats() {
+      const live = [...state.active.values()].filter(c => c.accepted).length;
+      $('stat-active').textContent = state.active.size - live;
+      $('stat-live').textContent = live;
+      $('stat-resolved').textContent = state.resolved;
+      $('stat-missed').textContent = state.missed;
+      $('calls-empty-panel').style.display = state.active.size ? 'none' : 'block';
+    }
+
+    // ── Incoming call cards ──
+    function callCard(call) {
+      const el = document.createElement('article');
+      el.className = 'call';
+      el.id = 'call-' + call.id;
+      el.innerHTML = `
+        <div class="call-top">
+          <div>
+            <div class="call-title">Incoming handoff</div>
+            <div class="call-time">${esc(call.timestamp)}</div>
+          </div>
+          <span class="pill pill-live" data-status>Waiting</span>
+        </div>
+        <div class="call-meta">
+          <div><div class="label">Caller ID</div><div class="value">${esc(call.caller_id)}</div></div>
+          <div><div class="label">Intent</div><div class="value">${esc(call.intent)}</div></div>
+          <div class="conf">
+            <div style="flex:1">
+              <div class="label">Confidence · ${esc(call.confidence)}%</div>
+              <div class="conf-bar"><i style="width:${Number(call.confidence) || 0}%"></i></div>
+            </div>
+          </div>
+          <div class="quote">“${esc(call.transcript)}”</div>
+        </div>
+        <textarea id="notes-${call.id}" rows="2"
+          placeholder="What was the problem, and how did you resolve it?"></textarea>
+        <div class="actions">
+          <button class="btn btn-primary btn-sm" id="btn-accept-${call.id}">Take call</button>
+          <button class="btn btn-success btn-sm resolve" id="btn-resolve-${call.id}">Mark resolved</button>
+        </div>`;
+      el.querySelector('#btn-accept-' + call.id).addEventListener('click', () => takeCall(call.id));
+      el.querySelector('#btn-resolve-' + call.id).addEventListener('click', () => resolveCall(call.id));
+      return el;
+    }
+
+    function addActive(call) {
+      if (state.active.has(call.id)) return;
+      state.active.set(call.id, { accepted: false });
+      $('calls-container').prepend(callCard(call));
+      updateStats();
+    }
+
+    function markAccepted(id) {
+      const c = state.active.get(id);
+      if (!c) return;
+      c.accepted = true;
+      const card = $('call-' + id);
+      if (card) {
+        card.querySelector('[data-status]').textContent = 'On call';
+        const btn = $('btn-accept-' + id);
+        btn.disabled = true;
+        btn.textContent = 'On call';
+        $('notes-' + id).style.display = 'block';
+        $('btn-resolve-' + id).style.display = 'inline-flex';
+      }
+      updateStats();
+    }
+
+    function removeCard(id) {
+      state.active.delete(id);
+      const card = $('call-' + id);
+      if (card) card.remove();
+      updateStats();
+    }
+
+    // ── Tables ──
+    function addToMissed(call) {
+      state.missed++;
+      $('no-missed').style.display = 'none';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${esc(call.id)}</td><td>${esc(call.timestamp)}</td><td>${esc(call.caller_id)}</td>
+        <td class="clip" title="${esc(call.transcript)}">${esc(clip(call.transcript, 50))}</td>
+        <td>${esc(call.intent)}</td><td>${esc(call.confidence)}%</td>
+        <td><span class="pill pill-missed">Missed</span></td>`;
+      $('missed-body').prepend(tr);
+      updateStats();
+    }
+
+    // History and AI tables only exist for admin accounts
+    function addToHistory(call) {
+      state.resolved++;
+      updateStats();
+      const tbody = $('history-body');
+      if (!tbody) return;
+      $('no-history').style.display = 'none';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${esc(call.id)}</td><td>${esc(call.timestamp)}</td><td>${esc(call.caller_id)}</td>
+        <td class="clip" title="${esc(call.transcript)}">${esc(clip(call.transcript, 50))}</td>
+        <td>${esc(call.intent)}</td><td>${esc(call.confidence)}%</td>
+        <td><span class="pill pill-resolved">Resolved</span></td>
+        <td class="${call.notes ? '' : 'muted-cell'}">${esc(call.notes || '—')}</td>`;
+      tbody.prepend(tr);
+    }
+
+    function addToAi(call) {
+      const tbody = $('ai-body');
+      if (!tbody) return;
+      $('no-ai-calls').style.display = 'none';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${esc(call.id)}</td><td>${esc(call.timestamp)}</td><td>${esc(call.caller_id)}</td>
+        <td class="clip" title="${esc(call.transcript)}">${esc(clip(call.transcript, 50))}</td>
+        <td>${esc(call.intent)}</td><td>${esc(call.confidence)}%</td>
+        <td class="clip" title="${esc(call.ai_reply)}">${esc(clip(call.ai_reply))}</td>`;
+      tbody.prepend(tr);
+    }
+
+    // ── Actions ──
+    function takeCall(id) {
+      fetch('/accept/' + id, { method: 'POST' })
+        .then(res => res.json())
+        .then(data => console.log('Accepted:', data));
+    }
+
+    function resolveCall(id) {
+      const notes = $('notes-' + id).value;
+      fetch('/resolve/' + id, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes: notes })
+      })
+        .then(res => res.json())
+        .then(data => console.log('Resolved:', data));
+    }
+
+    // ── Live connection ──
+    function setStatus(on) {
+      const s = $('status');
+      s.textContent = on ? 'Connected' : 'Disconnected';
+      s.classList.toggle('off', !on);
+    }
+
+    const socket = io();
+    socket.on('connect', () => setStatus(true));
+    socket.on('disconnect', () => setStatus(false));
+    socket.on('new_call', addActive);
+    socket.on('call_accepted', (data) => markAccepted(data.call_id));
+    socket.on('call_resolved', (call) => { removeCard(call.id); addToHistory(call); });
+    socket.on('call_missed', (call) => { removeCard(call.id); addToMissed(call); });
+    socket.on('new_ai_call', addToAi);
+
+    // ── Load existing data on page load ──
+    fetch('/missed-calls')
+      .then(res => res.json())
+      .then(calls => calls.forEach(addToMissed));
+
+    fetch('/ai-calls')
+      .then(res => res.json())
+      .then(calls => calls.forEach(addToAi))
+      .catch(() => {});
+
+    updateStats();
+  </script>
+</body>
+</html>

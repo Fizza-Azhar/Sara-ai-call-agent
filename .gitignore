@@ -1,0 +1,5 @@
+backend/*.csv
+.env
+__pycache__/
+venv/
+.ipynb_checkpoints/
